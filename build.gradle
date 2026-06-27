@@ -25,6 +25,7 @@ def osName = System.getProperty('os.name').toLowerCase(java.util.Locale.ROOT)
 def isMac = osName.contains('mac')
 def isLinux = osName.contains('linux')
 def sharedLibraryName = isMac ? 'libsample.dylib' : 'libsample.so'
+def nativeMode = providers.gradleProperty('nativeMode').orElse('c99')
 
 tasks.register('compileNative', Exec) {
     description = 'Compiles the C sample library used by the JNA demo.'
@@ -38,18 +39,16 @@ tasks.register('compileNative', Exec) {
     }
 
     inputs.file('native/sample.c')
+    inputs.file('Makefile')
+    inputs.property('nativeMode', nativeMode)
     outputs.file(nativeBuildDir.map { it.file(sharedLibraryName) })
 
     doFirst {
         nativeBuildDir.get().asFile.mkdirs()
     }
 
-    executable = 'cc'
-    args '-shared', '-fPIC', 'native/sample.c', '-o', nativeBuildDir.map { it.file(sharedLibraryName).asFile.absolutePath }.get()
-
-    if (isMac) {
-        args '-install_name', "@rpath/${sharedLibraryName}"
-    }
+    executable = 'make'
+    args 'clean-native', 'native', "NATIVE_MODE=${nativeMode.get()}"
 }
 
 tasks.named('run') {

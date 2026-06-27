@@ -1,5 +1,13 @@
 #include <stdio.h>
+
+#ifdef JNA_SAMPLE_C89_BOOL
+typedef unsigned char bool;
+#define true 1
+#define false 0
+#else
 #include <stdbool.h>
+#endif
+
 
 #ifdef __cplusplus
 extern "C" {
