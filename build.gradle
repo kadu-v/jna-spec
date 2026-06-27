@@ -1,0 +1,62 @@
+plugins {
+    id 'application'
+}
+
+group = 'com.example'
+version = '1.0.0'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(17)
+    }
+}
+
+dependencies {
+    implementation 'net.java.dev.jna:jna:5.19.1'
+}
+
+application {
+    mainClass = 'com.example.jna.App'
+}
+
+def nativeBuildDir = layout.buildDirectory.dir('native')
+def jnaTmpDir = layout.buildDirectory.dir('tmp/jna')
+def osName = System.getProperty('os.name').toLowerCase(java.util.Locale.ROOT)
+def isMac = osName.contains('mac')
+def isLinux = osName.contains('linux')
+def sharedLibraryName = isMac ? 'libsample.dylib' : 'libsample.so'
+
+tasks.register('compileNative', Exec) {
+    description = 'Compiles the C sample library used by the JNA demo.'
+    group = 'build'
+
+    onlyIf {
+        if (!isMac && !isLinux) {
+            throw new GradleException("Unsupported OS for this sample: ${System.getProperty('os.name')}. macOS and Linux are supported.")
+        }
+        true
+    }
+
+    inputs.file('native/sample.c')
+    outputs.file(nativeBuildDir.map { it.file(sharedLibraryName) })
+
+    doFirst {
+        nativeBuildDir.get().asFile.mkdirs()
+    }
+
+    executable = 'cc'
+    args '-shared', '-fPIC', 'native/sample.c', '-o', nativeBuildDir.map { it.file(sharedLibraryName).asFile.absolutePath }.get()
+
+    if (isMac) {
+        args '-install_name', "@rpath/${sharedLibraryName}"
+    }
+}
+
+tasks.named('run') {
+    dependsOn tasks.named('compileNative')
+    doFirst {
+        jnaTmpDir.get().asFile.mkdirs()
+    }
+    systemProperty 'jna.library.path', nativeBuildDir.get().asFile.absolutePath
+    systemProperty 'jna.tmpdir', jnaTmpDir.get().asFile.absolutePath
+}
