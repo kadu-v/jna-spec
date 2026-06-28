@@ -36,6 +36,29 @@ make c99
 make c89
 ```
 
+## Boolean struct fields
+
+This sample intentionally shows a tricky JNA case: C `bool` fields inside structs do not always match Java `boolean` fields.
+
+In C99 mode, `bool` comes from `stdbool.h` and is backed by C's `_Bool`. In many ABIs that field is 1 byte. JNA's default struct mapping for Java `boolean`, however, may not match that native layout the way you expect when the value is embedded in a struct. As a result, a struct like this can produce surprising values:
+
+```c
+struct T {
+    bool b1;
+    bool b2;
+};
+```
+
+For example, calling `T(true, false)` from Java may be printed by C as:
+
+```text
+g() called with struct T: b1=true, b2=true
+```
+
+This is a layout issue. A more robust JNA mapping for C `bool` struct fields is to use explicit 1-byte fields on the Java side, such as `byte`, and convert Java booleans manually.
+
+The C89 build mode avoids `stdbool.h` by defining `bool` in this project, but the Java/JNA struct-field mapping problem is still something to be aware of whenever native boolean fields are part of a struct.
+
 ## Run in Dev Container
 
 Open this repository in a Dev Container, or build and run the container manually:
